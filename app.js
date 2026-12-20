@@ -153,7 +153,7 @@ const PROFILES = {
     summary: "Pas untuk mamalia lincah yang cepat bosan dan butuh ruang gerak.",
     specimens: [
       { name: "Sugar Glider", img: "assets/img/sugar-glider.jpg" },
-      { name: "Kelinci", img: "assets/img/rabbit.jpg" },
+      { name: "Kelinci", img: "assets/img/kelinci-indoor.jpg" },
       { name: "Ferret", img: "assets/img/ferret.jpg" },
     ],
   },
