@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FaunaLedger — Sistem Pakar Hewan Peliharaan</title>
+  <!-- Kalau punya asset/app.css sendiri, boleh di-uncomment di bawah:
+  <link rel="stylesheet" href="asset/app.css" /> -->
+  <style>
+    :root {
+      --bg: #f4f2ec;
+      --surface: #fbfaf7;
+      --surface-alt: #f1efe9;
+      --ink: #1e2822;
+      --muted: #5d6760;
+      --line: #dcd8ce;
+      --forest: #1d3b2b;
+      --warm: #c96a2b;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 12%, rgba(201, 106, 43, 0.14), transparent 36%),
+        radial-gradient(circle at 92% 18%, rgba(29, 59, 43, 0.12), transparent 40%),
+        var(--bg);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 20px; }
+
+    /* Nav */
+    .nav {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(251, 250, 247, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; min-height: 68px; flex-wrap: wrap;
+    }
+    .brand { text-decoration: none; color: var(--ink); font-weight: 800; font-size: 1.05rem; }
+    .brand small { display: block; font-size: 0.74rem; color: var(--muted); font-weight: 500; }
+    .nav-links { display: flex; gap: 6px; }
+    .nav-links button {
+      border: 0; background: transparent; padding: 8px 14px; border-radius: 999px;
+      color: var(--muted); font-weight: 600; cursor: pointer;
+    }
+    .nav-links button.active { background: var(--surface-alt); color: var(--ink); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 10px 16px; border-radius: 999px; font-weight: 600;
+      text-decoration: none; border: 1px solid var(--line); background: var(--surface);
+      color: var(--ink); cursor: pointer;
+    }
+    .btn-primary { background: var(--forest); color: #fff; border-color: var(--forest); }
+    .btn-outline { background: var(--surface); color: var(--ink); border-color: var(--line); }
+
+    .view { display: none; padding: 32px 0 64px; }
+    .view.active { display: block; }
+    .hidden { display: none !important; }
+
+    .kicker, .aspek-badge {
+      display: inline-block; font-size: 0.76rem; font-weight: 700;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-alt); color: var(--muted); border: 1px solid var(--line);
+    }
+
+    /* Index */
+    .hero-split { display: grid; grid-template-columns: 1.45fr 1fr; gap: 22px; align-items: start; }
+    .hero-split h1 { font-size: clamp(2rem, 3.6vw, 2.9rem); line-height: 1.12; margin: 12px 0; }
+    .hero-split p { color: var(--muted); line-height: 1.65; }
+    .stat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .stat-box strong { display: block; font-size: 1.5rem; }
+    .stat-box span { color: var(--muted); font-size: 0.85rem; }
+
+    .recipe-card, .table-card, .sidebar-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px;
+    }
+    .note-box {
+      border-left: 3px solid var(--warm); background: var(--surface-alt);
+      padding: 11px 14px; border-radius: 0 10px 10px 0; margin-bottom: 10px;
+    }
+    .note-box strong { display: block; font-size: 0.82rem; margin-bottom: 2px; }
+
+    .section { margin-top: 40px; }
+    .section-head p { color: var(--muted); margin: 4px 0 0; }
+    .species-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 16px; }
+    .species-card {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+      text-decoration: none; color: var(--ink); background: var(--surface);
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 20px;
+    }
+    .species-tag { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .species-card h3 { margin: 6px 0; }
+    .species-card p { margin: 0; color: var(--muted); }
+
+    /* Konsultasi */
+    .consult-grid { display: grid; grid-template-columns: 290px 1fr; gap: 22px; align-items: start; }
+    .sidebar-card { position: sticky; top: 88px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.84rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .select, .input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--line); background: #fff;
+    }
+    .active-pill {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; border-radius: 10px; background: var(--surface-alt); margin-bottom: 12px;
+    }
+    .crit-column { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+    .crit-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
+    }
+    .crit-card.active-row { border-color: var(--forest); }
+    .crit-card h3 { margin: 6px 0 4px; font-size: 1.04rem; }
+    .crit-card p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .seg-group { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+    .seg-opt { position: relative; cursor: pointer; }
+    .seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+    .seg-opt span {
+      display: inline-block; padding: 7px 11px; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--surface-alt); font-size: 0.84rem; font-weight: 600;
+    }
+    .seg-opt input:checked + span { background: var(--forest); color: #fff; border-color: var(--forest); }
+
+    /* Hasil */
+    .result-grid { display: grid; grid-template-columns: 340px 1fr; gap: 22px; align-items: start; }
+    .bar-wrap { height: 8px; border-radius: 999px; background: var(--surface-alt); overflow: hidden; margin: 8px 0 18px; }
+    .bar-fill { height: 100%; background: var(--forest); }
+
+    .alt-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .alt-chip {
+      font-size: 0.8rem; padding: 6px 10px; border-radius: 999px;
+      background: var(--surface-alt); border: 1px solid var(--line); color: var(--muted);
+    }
+
+    .specimen-section { margin-top: 24px; }
+    .specimen-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+    .specimen-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+    .specimen-frame { aspect-ratio: 4 / 3; background: var(--surface-alt); display: grid; place-items: center; }
+    .specimen-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .specimen-fallback { display: grid; place-items: center; gap: 4px; color: var(--muted); font-weight: 700; }
+    .specimen-body { padding: 10px 12px; }
+    .specimen-body strong { display: block; font-size: 0.92rem; }
+    .specimen-body span { font-size: 0.78rem; color: var(--muted); }
+
+    @media (max-width: 900px) {
+      .hero-split, .consult-grid, .result-grid { grid-template-columns: 1fr; }
+      .species-grid, .specimen-grid, .stat-strip { grid-template-columns: 1fr; }
+      .crit-card { flex-direction: column; align-items: flex-start; }
+      .sidebar-card { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Shared Header -->
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#beranda" data-go="beranda">
+        <span>🌿 FaunaLedger<small>Sistem Pakar Perawatan &amp; Rekomendasi</small></span>
+      </a>
+      <nav class="nav-links">
+        <button type="button" data-go="beranda" class="active">Beranda</button>
+        <button type="button" data-go="konsultasi">Konsultasi</button>
+        <button type="button" data-go="hasil">Hasil</button>
+      </nav>
+      <button type="button" id="topAction" class="btn btn-primary" data-go="konsultasi">Mulai Konsultasi</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 1. INDEX -->
+    <section id="view-beranda" class="view active">
+      <div class="hero-split">
+        <div>
+          <span class="kicker">Certainty Factor • Multi-Spesies</span>
+          <h1>Rekomendasi setup &amp; perawatan sesuai kelompok hewan.</h1>
+          <p>Pilih dulu kelompok spesiesnya—Mamalia, Burung, Ikan, atau Reptil—agar kriteria yang dinilai dan aturan CF tetap relevan dengan kebutuhan biologisnya.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" data-go="konsultasi">Buka Form Konsultasi</button>
+            <a class="btn btn-outline" href="#spesies">Lihat Kelompok Spesies</a>
+          </div>
+          <div class="stat-strip">
+            <div class="stat-box"><strong id="statSpesies">0</strong><span>Kelompok Spesies</span></div>
+            <div class="stat-box"><strong id="statProfil">0</strong><span>Profil Rekomendasi</span></div>
+            <div class="stat-box"><strong id="statKriteria">0</strong><span>Kriteria Terdaftar</span></div>
+          </div>
+        </div>
+
+        <div class="recipe-card">
+          <span class="aspek-badge">Catatan Pakar</span>
+          <h3 style="margin:6px 0 10px;">Alur Singkat</h3>
+          <div class="note-box"><strong>1. Pilih Spesies</strong>Pisahkan konteks kandang, air, sangkar, atau terrarium.</div>
+          <div class="note-box"><strong>2. Isi Radio Keyakinan</strong>Tandai kesesuaian tiap kriteria dari Tidak sampai Pasti.</div>
+          <div class="note-box" style="margin-bottom:0;"><strong>3. Hitung CF</strong>Kombinasi MB/MD menentukan profil terbaik &amp; saran awal.</div>
+        </div>
+      </div>
+
+      <section id="spesies" class="section">
+        <div class="section-head">
+          <h2>Pilih Kelompok Spesies</h2>
+          <p>Klik salah satu kartu untuk langsung memuat kriteria khusus spesies tersebut.</p>
+        </div>
+        <div id="speciesGrid" class="species-grid"></div>
+      </section>
+    </section>
+
+    <!-- 2. KONSULTASI -->
+    <section id="view-konsultasi" class="view">
+      <form id="consultForm" class="consult-grid">
+        <aside class="sidebar-card">
+          <h2 style="margin:0 0 12px;font-size:20px;">Pengaturan Sesi</h2>
+          <div class="field">
+            <label for="pilihSpesies">Kelompok Spesies</label>
+            <select id="pilihSpesies" class="select"></select>
+          </div>
+          <div class="field">
+            <label for="namaPemilik">Nama Pemilik (opsional)</label>
+            <input id="namaPemilik" class="input" type="text" placeholder="Contoh: nama" />
+          </div>
+          <div class="active-pill">
+            <span style="font-size:13px;color:var(--muted);">Kriteria aktif</span>
+            <strong id="aktifCount">0</strong>
+          </div>
+        </aside>
+
+         <section>
+          <div class="section-head">
+            <h2>Kriteria Spesies Terpilih</h2>
+            <p>Pilih bulatan tingkat keyakinan di sebelah kanan setiap kriteria. Kosongkan (Tidak) jika tidak sesuai.</p>
+          </div>
+          <div id="critColumn" class="crit-column"></div>
+
+          <div class="consult-footer-actions" style="margin-top: 22px; margin-bottom: 24px;">
+           <button type="submit" id="btnHitung" class="btn btn-primary">Hitung Rekomendasi</button>
+            <button type="button" id="btnReset" class="btn btn-outline">Reset Pilihan</button>
+          </div>
+        </section>
+
+    <!-- 3. HASIL -->
+    <section id="view-hasil" class="view">
+      <div id="hasilEmpty" class="recipe-card" style="max-width:620px;margin:52px auto;text-align:center;">
+        <span class="aspek-badge">Belum Ada Data</span>
+        <h2 style="margin:8px 0;">Pilih Minimal Satu Kriteria</h2>
+        <p style="color:var(--muted);">Centang tingkat keyakinan selain <em>Tidak</em> pada halaman konsultasi untuk menghitung CF.</p>
+        <button type="button" class="btn btn-primary" data-go="konsultasi">Mulai Konsultasi</button>
+      </div>
+
+      <div id="hasilContent" class="result-grid hidden">
+        <aside class="recipe-card">
+          <span id="resKicker" class="kicker"></span>
+          <h1 id="resTitle" style="font-size:28px;margin:12px 0 4px;"></h1>
+          <div id="resSub" style="font-size:13px;color:var(--muted);"></div>
+
+          <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-top:18px;">
+            <span id="resLabelCf">Kecocokan CF</span>
+            <span id="resPctText">0%</span>
+          </div>
+          <div class="bar-wrap"><div id="resBar" class="bar-fill" style="width:0%;"></div></div>
+
+          <div id="resContohBox" class="note-box hidden"><strong>Contoh Hewan yang Cocok</strong><span id="resContoh"></span></div>
+          <div class="note-box"><strong>Kebutuhan Utama</strong><span id="resKebutuhan"></span></div>
+          <div class="note-box" style="margin-bottom:0;"><strong>Saran Awal</strong><span id="resSaran"></span></div>
+        </aside>
+
+        <section class="table-card">
+          <span class="aspek-badge">Penjelasan Hasil Analisis</span>
+          <h2 style="margin:8px 0 10px;">Mengapa Profil Ini Terpilih?</h2>
+          <p id="resRingkasan" style="color:var(--muted);line-height:1.7;margin:0 0 12px;"></p>
+          <div id="resAlternatives" class="alt-list"></div>
+
+          <h3 style="margin:20px 0 10px;font-size:18px;">Faktor Utama Penopang Skor</h3>
+          <div id="resFaktor" style="display:flex;flex-direction:column;gap:10px;"></div>
+
+          <p style="font-size:12px;color:var(--muted);margin:18px 0 0;line-height:1.6;">
+            Catatan: Hasil ini merupakan rekomendasi awal berbasis aturan pakar. Sesuaikan kembali ukuran kandang, suhu, dan diet dengan kondisi aktual hewan serta konsultasi dokter hewan bila diperlukan.
+          </p>
+
+          <div id="specimenSection" class="specimen-section hidden">
+            <span class="aspek-badge">Kandidat Spesimen</span>
+            <h3 style="margin:6px 0 4px;font-size:18px;">Contoh Hewan untuk Setup Ini</h3>
+            <p style="color:var(--muted);font-size:13px;margin:0;">Daftar hewan yang umumnya cocok dengan karakter kandang dan rutinitas di atas.</p>
+            <div id="specimenGrid" class="specimen-grid"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DB = {
+      spesies: [
+        { id_spesies: "BRG", nama_spesies: "Burung", deskripsi: "Hewan bersayap yang sensitif terhadap ventilasi, suara, dan enrichment." },
+        { id_spesies: "IKN", nama_spesies: "Ikan", deskripsi: "Hewan akuatik yang bergantung pada kualitas air, filtrasi, dan ukuran tank." },
+        { id_spesies: "MAM", nama_spesies: "Mamalia", deskripsi: "Hewan berdarah panas dengan interaksi sosial, ruang gerak, dan grooming." },
+        { id_spesies: "RPT", nama_spesies: "Reptil", deskripsi: "Hewan ektoterm yang mengandalkan gradien suhu, UVB, dan kelembapan." },
+      ],
+      profil: [
+        // ==================== BURUNG (BRG) ====================
+        {
+          id_profil: "B01", id_spesies: "BRG",
+          nama_profil: "Perch & Enrichment Bird",
+          kategori_singkat: "Interactive Aviary", tingkat_perawatan: "Menengah",
+          contoh_hewan: "Cockatiel (Falk), Lovebird, Sun Conure",
+          kebutuhan_utama: "Sangkar lebar, mainan foraging, rutinitas tidur",
+          saran_awal: "Hindari asap dapur/teflon dan jaga durasi gelap malam hari.",
+          ringkasan: "Pas untuk pemilik yang punya waktu melatih dan mengganti mainan secara berkala."
+        },
+        {
+          id_profil: "B02", id_spesies: "BRG",
+          nama_profil: "Calm Song & Low-Stress",
+          kategori_singkat: "Quiet Perch Setup", tingkat_perawatan: "Pemula",
+          contoh_hewan: "Parkit (Budgerigar), Finch (Zebra/Gouldian), Java Sparrow",
+          kebutuhan_utama: "Posisi jauh dari pintu/TV, pakan biji-pelet seimbang",
+          saran_awal: "Jaga jarak kandang dari sinar matahari langsung dan angin kencang.",
+          ringkasan: "Cocok untuk menikmati kicau dan keindahan tanpa tuntutan interaksi intens."
+        },
+        {
+          id_profil: "B03", id_spesies: "BRG",
+          nama_profil: "Flight & Social Companion",
+          kategori_singkat: "Free-Room Supervised", tingkat_perawatan: "Berpengalaman",
+          contoh_hewan: "Green-cheeked Conure, African Grey, Macaw Kecil",
+          kebutuhan_utama: "Ruang terbang aman, interaksi vokal, mandi rutin",
+          saran_awal: "Pasang tirai/penanda kaca agar burung tidak menabrak jendela.",
+          ringkasan: "Membutuhkan komitmen waktu harian tinggi serta pengawasan ketat."
+        },
+
+        // ==================== IKAN (IKN) ====================
+        {
+          id_profil: "I01", id_spesies: "IKN",
+          nama_profil: "Hardy Community Tank",
+          kategori_singkat: "Freshwater Setup", tingkat_perawatan: "Pemula",
+          contoh_hewan: "Betta (Cupang), Guppy, Platy, Corydoras",
+          kebutuhan_utama: "Filter biologis, siklus nitrogen, ganti air berkala",
+          saran_awal: "Lakukan cycling tank sebelum memasukkan ikan utama.",
+          ringkasan: "Ideal untuk akuarium stabil dengan perawatan mingguan yang konsisten."
+        },
+        {
+          id_profil: "I02", id_spesies: "IKN",
+          nama_profil: "Aquascape & Nano Focus",
+          kategori_singkat: "Planted Tank", tingkat_perawatan: "Menengah",
+          contoh_hewan: "Neon Tetra, Harlequin Rasbora, Udang Red Cherry, Otocinclus",
+          kebutuhan_utama: "Cahaya terukur, nutrisi/CO2 ringan, trimming",
+          saran_awal: "Pantau algae dan kestabilan pH secara berkala.",
+          ringkasan: "Menekankan komposisi visual tanaman air dan ikan ukuran kecil."
+        },
+        {
+          id_profil: "I03", id_spesies: "IKN",
+          nama_profil: "Parameter & Flow Specialist",
+          kategori_singkat: "High-Care Tank", tingkat_perawatan: "Berpengalaman",
+          contoh_hewan: "Discus, Ram Cichlid, Crystal Red Shrimp, Arwana/Predator",
+          kebutuhan_utama: "Arus kuat/oksigen, chiller/heater, tes rutin",
+          saran_awal: "Siapkan air cadangan terukur dan cadangan pompa/aerasi.",
+          ringkasan: "Untuk spesies sensitif yang menuntut disiplin tinggi pada parameter air."
+        },
+
+        // ==================== MAMALIA (MAM) ====================
+        {
+          id_profil: "M01", id_spesies: "MAM",
+          nama_profil: "Companion Indoor Kecil",
+          kategori_singkat: "Low-Noise / Apartment", tingkat_perawatan: "Pemula",
+          contoh_hewan: "Hamster Syrian, Guinea Pig, Landak Mini (Hedgehog)",
+          kebutuhan_utama: "Kandang hangat, litter rutin, handling harian",
+          saran_awal: "Siapkan ruang bebas angin kencang dan jadwal pembersihan teratur.",
+          ringkasan: "Cocok untuk pemilik yang ingin interaksi dekat tanpa memakan banyak ruang."
+        },
+        {
+          id_profil: "M02", id_spesies: "MAM",
+          nama_profil: "Active Space & Enrichment",
+          kategori_singkat: "Playpen / High Energy", tingkat_perawatan: "Menengah",
+          contoh_hewan: "Sugar Glider, Kelinci (Indoor Free-Roam), Ferret",
+          kebutuhan_utama: "Area lari luas, puzzle feeder, grooming berkala",
+          saran_awal: "Batasi akses kabel dan sediakan jalur eksplorasi aman.",
+          ringkasan: "Pas untuk mamalia lincah yang cepat bosan dan butuh ruang gerak."
+        },
+        {
+          id_profil: "M03", id_spesies: "MAM",
+          nama_profil: "Quiet Coat Specialist",
+          kategori_singkat: "Grooming & Routine", tingkat_perawatan: "Menengah",
+          contoh_hewan: "Chinchilla, Kucing Ras Bulu Panjang (Persian/Ragdoll)",
+          kebutuhan_utama: "Sisir rutin, suhu stabil, diet terukur",
+          saran_awal: "Biasakan handling singkat sejak awal agar tidak stres saat disisir.",
+          ringkasan: "Fokus pada kesehatan bulu, kulit sensitif, dan rutinitas harian."
+        },
+
+        // ==================== REPTIL (RPT) ====================
+        {
+          id_profil: "R01", id_spesies: "RPT",
+          nama_profil: "Arboreal Basking Setup",
+          kategori_singkat: "Warm & Humid Terrarium", tingkat_perawatan: "Menengah",
+          contoh_hewan: "Green Iguana, Crested Gecko, Water Dragon, Chameleon",
+          kebutuhan_utama: "Basking spot tinggi, UVB tepat, misting stabil",
+          saran_awal: "Gunakan termometer digital di titik panas dan dingin.",
+          ringkasan: "Dirancang untuk reptil pemanjat/herbivora-omnivora dengan gradien vertikal."
+        },
+        {
+          id_profil: "R02", id_spesies: "RPT",
+          nama_profil: "Desert / Arid Ground Setup",
+          kategori_singkat: "Dry Gradient Enclosure", tingkat_perawatan: "Pemula",
+          contoh_hewan: "Leopard Gecko, Bearded Dragon, Uromastyx",
+          kebutuhan_utama: "Substrate kering, hot hide, kalsium terukur",
+          saran_awal: "Hindari batu pemanas tanpa thermostat untuk mencegah luka bakar.",
+          ringkasan: "Lebih sederhana soal kelembapan udara, namun tetap butuh kontrol suhu."
+        },
+        {
+          id_profil: "R03", id_spesies: "RPT",
+          nama_profil: "Bioactive & Microclimate Pro",
+          kategori_singkat: "Controlled Vivarium", tingkat_perawatan: "Berpengalaman",
+          contoh_hewan: "Dart Frog / Bioactive Gecko, Red-Eyed Crocodile Skink",
+          kebutuhan_utama: "Drainase berlapis, hygrometer akurat, UV terjadwal",
+          saran_awal: "Catat jadwal ganti UVB dan pembersihan spot limbah.",
+          ringkasan: "Cocok untuk pemelihara yang siap merawat ekosistem mikro secara aktif."
+        },
+      ],
+      kriteria: [
+        // ==================== BURUNG (BRG) - 20 ====================
+        { id_kriteria: "BK01", id_spesies: "BRG", target: "B01", aspek: "Aktivitas", nama_kriteria: "Siap menyediakan enrichment & interaksi suara harian", deskripsi: "Merujuk ke B01 — menyukai respons dan latihan ringan." },
+        { id_kriteria: "BK02", id_spesies: "BRG", target: "B02", aspek: "Lingkungan", nama_kriteria: "Rumah bebas asap rokok, dupa, parfum menyengat & teflon", deskripsi: "Merujuk ke B02 — proteksi dasar kandang tenang." },
+        { id_kriteria: "BK03", id_spesies: "BRG", target: "B03", aspek: "Ruang", nama_kriteria: "Bisa menyediakan sangkar lebar ke samping untuk mengepak", deskripsi: "Merujuk ke B03 — lebih penting daripada sekadar tinggi." },
+        { id_kriteria: "BK04", id_spesies: "BRG", target: "B02", aspek: "Kebisingan", nama_kriteria: "Nyaman dengan kicauan pagi/sore atau panggilan rutin", deskripsi: "Merujuk ke B02 — karakter vokal ringan." },
+        { id_kriteria: "BK05", id_spesies: "BRG", target: "B01", aspek: "Tidur", nama_kriteria: "Bisa menutup/menggelapkan area tidur 10–12 jam per malam", deskripsi: "Merujuk ke B01 — menjaga ritme hormon dan emosi." },
+        { id_kriteria: "BK06", id_spesies: "BRG", target: "B01", aspek: "Foraging", nama_kriteria: "Mau menyembunyikan pakan di mainan kertas/kayu aman", deskripsi: "Merujuk ke B01 — melatih paruh dan mental." },
+        { id_kriteria: "BK07", id_spesies: "BRG", target: "B02", aspek: "Mandi", nama_kriteria: "Siap menyediakan spray mist atau bak mandi dangkal", deskripsi: "Merujuk ke B02 — menjaga kondisi bulu dan kulit." },
+        { id_kriteria: "BK08", id_spesies: "BRG", target: "B03", aspek: "Tangkringan", nama_kriteria: "Bersedia memakai variasi diameter kayu alami", deskripsi: "Merujuk ke B03 — mencegah masalah telapak kaki." },
+        { id_kriteria: "BK09", id_spesies: "BRG", target: "B01", aspek: "Diet", nama_kriteria: "Siap mengombinasikan pelet, sayur segar, dan buah terukur", deskripsi: "Merujuk ke B01 — menjaga nutrisi seimbang." },
+        { id_kriteria: "BK10", id_spesies: "BRG", target: "B02", aspek: "Ventilasi", nama_kriteria: "Sirkulasi udara lancar tanpa angin kencang langsung", deskripsi: "Merujuk ke B02 — menghindari draft dingin." },
+        { id_kriteria: "BK11", id_spesies: "BRG", target: "B01", aspek: "Kebersihan", nama_kriteria: "Siap membersihkan alas & wadah air setiap hari", deskripsi: "Merujuk ke B01 — mencegah jamur dan bakteri." },
+        { id_kriteria: "BK12", id_spesies: "BRG", target: "B03", aspek: "Keamanan", nama_kriteria: "Menjauhkan kabel, tanaman beracun & kipas saat free-flight", deskripsi: "Merujuk ke B03 — risiko cedera fatal di dalam ruangan." },
+        { id_kriteria: "BK13", id_spesies: "BRG", target: "B03", aspek: "Sosial", nama_kriteria: "Punya waktu pendampingan minimal 30–60 menit/hari", deskripsi: "Merujuk ke B03 — mengurangi stres dan cabut bulu." },
+        { id_kriteria: "BK14", id_spesies: "BRG", target: "B02", aspek: "Suhu", nama_kriteria: "Suhu ruang relatif stabil tanpa lonjakan ekstrem", deskripsi: "Merujuk ke B02 — menjaga metabolisme tetap tenang." },
+        { id_kriteria: "BK15", id_spesies: "BRG", target: "B01", aspek: "Cahaya", nama_kriteria: "Mendapat paparan cahaya pagi alami atau full-spectrum", deskripsi: "Merujuk ke B01 — mendukung ritme sirkadian." },
+        { id_kriteria: "BK16", id_spesies: "BRG", target: "B02", aspek: "Pakan", nama_kriteria: "Menghindari cokelat, alpukat, kafein, alkohol & garam", deskripsi: "Merujuk ke B02 — bahan yang bersifat toksik bagi burung." },
+        { id_kriteria: "BK17", id_spesies: "BRG", target: "B01", aspek: "Mainan", nama_kriteria: "Siap merotasi mainan shreddable secara berkala", deskripsi: "Merujuk ke B01 — mencegah kebosanan berulang." },
+        { id_kriteria: "BK18", id_spesies: "BRG", target: "B03", aspek: "Monitoring", nama_kriteria: "Mampu memantau konsistensi feses & nafsu makan", deskripsi: "Merujuk ke B03 — indikator awal kondisi kesehatan." },
+        { id_kriteria: "BK19", id_spesies: "BRG", target: "B03", aspek: "Biaya", nama_kriteria: "Siap mengalokasikan dana cek kesehatan & pakan layak", deskripsi: "Merujuk ke B03 — perawatan preventif jangka panjang." },
+        { id_kriteria: "BK20", id_spesies: "BRG", target: "B02", aspek: "Penitipan", nama_kriteria: "Punya rencana sitter/penitipan saat bepergian", deskripsi: "Merujuk ke B02 — tidak bisa ditinggal lama tanpa pakan/air." },
+
+        // ==================== IKAN (IKN) - 20 ====================
+        { id_kriteria: "IK01", id_spesies: "IKN", target: "I01", aspek: "Filtrasi", nama_kriteria: "Siap menjalankan filter biologis & rutin ganti air", deskripsi: "Merujuk ke I01 — kunci utama kestabilan amonia." },
+        { id_kriteria: "IK02", id_spesies: "IKN", target: "I01", aspek: "Ruang", nama_kriteria: "Menyediakan tank sesuai ukuran dewasa & bioload ikan", deskripsi: "Merujuk ke I01 — hindari bowl sempit tanpa sirkulasi." },
+        { id_kriteria: "IK03", id_spesies: "IKN", target: "I03", aspek: "Cycling", nama_kriteria: "Bersedia melakukan nitrogen cycle sebelum tebar ikan", deskripsi: "Merujuk ke I03 — menekan risiko kematian mendadak." },
+        { id_kriteria: "IK04", id_spesies: "IKN", target: "I03", aspek: "Parameter", nama_kriteria: "Siap mengecek pH, suhu, dan TDS/GH secara berkala", deskripsi: "Merujuk ke I03 — menyesuaikan karakter spesies air." },
+        { id_kriteria: "IK05", id_spesies: "IKN", target: "I01", aspek: "Water Change", nama_kriteria: "Rutin siphon & ganti air 20–30% tiap minggu", deskripsi: "Merujuk ke I01 — menjaga nitrat tetap rendah." },
+        { id_kriteria: "IK06", id_spesies: "IKN", target: "I03", aspek: "Oksigen", nama_kriteria: "Menyediakan aerasi/surface agitation memadai", deskripsi: "Merujuk ke I03 — mencegah ikan megap-megap di permukaan." },
+        { id_kriteria: "IK07", id_spesies: "IKN", target: "I03", aspek: "Suhu", nama_kriteria: "Siap memakai heater/chiller jika suhu ruang fluktuatif", deskripsi: "Merujuk ke I03 — menjaga imunitas ikan tropis/dingin." },
+        { id_kriteria: "IK08", id_spesies: "IKN", target: "I02", aspek: "Pencahayaan", nama_kriteria: "Mengatur jadwal lampu 6–8 jam/hari", deskripsi: "Merujuk ke I02 — menekan ledakan alga berlebih." },
+        { id_kriteria: "IK09", id_spesies: "IKN", target: "I01", aspek: "Pakan", nama_kriteria: "Menghindari overfeeding & memvariasikan pakan", deskripsi: "Merujuk ke I01 — menjaga kualitas air tetap jernih." },
+        { id_kriteria: "IK10", id_spesies: "IKN", target: "I01", aspek: "Tutup Tank", nama_kriteria: "Memasang lid/penutup untuk spesies pelompat", deskripsi: "Merujuk ke I01 — mencegah ikan loncat keluar." },
+        { id_kriteria: "IK11", id_spesies: "IKN", target: "I01", aspek: "Kompatibilitas", nama_kriteria: "Memilih tankmate yang damai & seukuran", deskripsi: "Merujuk ke I01 — mengurangi fin-nipping dan stres." },
+        { id_kriteria: "IK12", id_spesies: "IKN", target: "I02", aspek: "Substrate", nama_kriteria: "Menyesuaikan pasir/kerikil dengan perilaku dasar", deskripsi: "Merujuk ke I02 — aman untuk ikan pendasar/penggali." },
+        { id_kriteria: "IK13", id_spesies: "IKN", target: "I02", aspek: "Dekorasi", nama_kriteria: "Menghindari ornamen tajam & tempat sembunyi cukup", deskripsi: "Merujuk ke I02 — melindungi sirip dan memberi rasa aman." },
+        { id_kriteria: "IK14", id_spesies: "IKN", target: "I03", aspek: "Karantina", nama_kriteria: "Menyediakan wadah karantina untuk ikan baru", deskripsi: "Merujuk ke I03 — mencegah wabah parasit ke tank utama." },
+        { id_kriteria: "IK15", id_spesies: "IKN", target: "I03", aspek: "Backup Daya", nama_kriteria: "Mempertimbangkan air pump baterai saat mati lampu", deskripsi: "Merujuk ke I03 — menjaga suplai oksigen darurat." },
+        { id_kriteria: "IK16", id_spesies: "IKN", target: "I02", aspek: "Lokasi", nama_kriteria: "Meletakkan tank jauh dari sinar matahari langsung", deskripsi: "Merujuk ke I02 — menghindari overheat dan green water." },
+        { id_kriteria: "IK17", id_spesies: "IKN", target: "I02", aspek: "Media Filter", nama_kriteria: "Membilas media biologis dengan air tank, bukan keran", deskripsi: "Merujuk ke I02 — melindungi koloni bakteri baik." },
+        { id_kriteria: "IK18", id_spesies: "IKN", target: "I03", aspek: "Observasi", nama_kriteria: "Cepat mengenali white spot, clamped fin & lesu", deskripsi: "Merujuk ke I03 — penanganan dini lebih efektif." },
+        { id_kriteria: "IK19", id_spesies: "IKN", target: "I02", aspek: "Listrik", nama_kriteria: "Siap menanggung konsumsi listrik pompa & lampu", deskripsi: "Merujuk ke I02 — operasional berjalan 24/7." },
+        { id_kriteria: "IK20", id_spesies: "IKN", target: "I02", aspek: "Log Perawatan", nama_kriteria: "Mencatat jadwal ganti air & kondisi ikan", deskripsi: "Merujuk ke I02 — memudahkan evaluasi setup." },
+
+        // ==================== MAMALIA (MAM) - 20 ====================
+        { id_kriteria: "MK01", id_spesies: "MAM", target: "M01", aspek: "Suhu", nama_kriteria: "Ruangan bisa dijaga tetap sejuk dan berventilasi", deskripsi: "Merujuk ke M01 — rentan heatstroke bila lembap & panas." },
+        { id_kriteria: "MK02", id_spesies: "MAM", target: "M03", aspek: "Interaksi", nama_kriteria: "Siap meluangkan waktu handling & grooming rutin", deskripsi: "Merujuk ke M03 — mendukung kesehatan mental dan bulu." },
+        { id_kriteria: "MK03", id_spesies: "MAM", target: "M02", aspek: "Ruang", nama_kriteria: "Menyediakan area gerak/kandang luas sesuai ukuran", deskripsi: "Merujuk ke M02 — mengurangi perilaku stereotip." },
+        { id_kriteria: "MK04", id_spesies: "MAM", target: "M01", aspek: "Sanitasi", nama_kriteria: "Membersihkan litter box/alas secara rutin", deskripsi: "Merujuk ke M01 — mengontrol bau amonia dan infeksi." },
+        { id_kriteria: "MK05", id_spesies: "MAM", target: "M02", aspek: "Diet", nama_kriteria: "Menyediakan pakan & serat/hay sesuai spesies", deskripsi: "Merujuk ke M02 — penting untuk pencernaan dan gigi." },
+        { id_kriteria: "MK06", id_spesies: "MAM", target: "M01", aspek: "Air Minum", nama_kriteria: "Mengganti air minum segar setiap hari", deskripsi: "Merujuk ke M01 — menjaga hidrasi optimal." },
+        { id_kriteria: "MK07", id_spesies: "MAM", target: "M03", aspek: "Grooming", nama_kriteria: "Menyisir bulu (terutama ras panjang) berkala", deskripsi: "Merujuk ke M03 — mencegah matting dan hairball." },
+        { id_kriteria: "MK08", id_spesies: "MAM", target: "M03", aspek: "Vaksin/Parasit", nama_kriteria: "Rutin pencegahan kutu, tungau, cacing & vaksin", deskripsi: "Merujuk ke M03 — sesuai anjuran dokter hewan." },
+        { id_kriteria: "MK09", id_spesies: "MAM", target: "M02", aspek: "Keamanan", nama_kriteria: "Mengamankan kabel, racun tikus & celah keluar", deskripsi: "Merujuk ke M02 — mencegah kecelakaan rumah tangga." },
+        { id_kriteria: "MK10", id_spesies: "MAM", target: "M02", aspek: "Enrichment", nama_kriteria: "Menyediakan scratcher, tunnel, atau mainan gigit", deskripsi: "Merujuk ke M02 — menyalurkan insting alami." },
+        { id_kriteria: "MK11", id_spesies: "MAM", target: "M03", aspek: "Bulu/Alergi", nama_kriteria: "Anggota keluarga tidak alergi bulu/dander berat", deskripsi: "Merujuk ke M03 — kenyamanan jangka panjang di rumah." },
+        { id_kriteria: "MK12", id_spesies: "MAM", target: "M01", aspek: "Siklus Aktif", nama_kriteria: "Siap dengan aktivitas malam/krepuskular bila ada", deskripsi: "Merujuk ke M01 — beberapa mamalia aktif saat gelap." },
+        { id_kriteria: "MK13", id_spesies: "MAM", target: "M02", aspek: "Sterilisasi", nama_kriteria: "Mempertimbangkan sterilisasi sesuai usia & kondisi", deskripsi: "Merujuk ke M02 — membantu kontrol perilaku dan kesehatan." },
+        { id_kriteria: "MK14", id_spesies: "MAM", target: "M01", aspek: "Transportasi", nama_kriteria: "Punya pet carrier kokoh untuk ke klinik", deskripsi: "Merujuk ke M01 — aman saat perjalanan." },
+        { id_kriteria: "MK15", id_spesies: "MAM", target: "M02", aspek: "Sosialisasi", nama_kriteria: "Memperhatikan kebutuhan soliter vs berpasangan", deskripsi: "Merujuk ke M02 — mencegah agresi teritorial." },
+        { id_kriteria: "MK16", id_spesies: "MAM", target: "M03", aspek: "Lantai", nama_kriteria: "Menghindari permukaan licin/kawat telanjang", deskripsi: "Merujuk ke M03 — melindungi sendi dan telapak kaki." },
+        { id_kriteria: "MK17", id_spesies: "MAM", target: "M01", aspek: "Suara", nama_kriteria: "Menempatkan kandang jauh dari speaker/TV keras", deskripsi: "Merujuk ke M01 — menekan stres akustik." },
+        { id_kriteria: "MK18", id_spesies: "MAM", target: "M03", aspek: "Dana Darurat", nama_kriteria: "Menyiapkan cadangan biaya dokter hewan", deskripsi: "Merujuk ke M03 — klinik eksotik/hewan sering butuh tindakan cepat." },
+        { id_kriteria: "MK19", id_spesies: "MAM", target: "M02", aspek: "Observasi", nama_kriteria: "Memantau berat badan & nafsu makan mingguan", deskripsi: "Merujuk ke M02 — deteksi dini penurunan kondisi." },
+        { id_kriteria: "MK20", id_spesies: "MAM", target: "M03", aspek: "Komitmen", nama_kriteria: "Siap merawat hingga 5–15+ tahun sesuai jenis", deskripsi: "Merujuk ke M03 — umur mamalia sangat bervariasi." },
+
+        // ==================== REPTIL (RPT) - 20 ====================
+        { id_kriteria: "RK01", id_spesies: "RPT", target: "R02", aspek: "Suhu", nama_kriteria: "Siap memasang basking lamp, UVB & thermostat", deskripsi: "Merujuk ke R02 — pencernaan reptil bergantung pada suhu." },
+        { id_kriteria: "RK02", id_spesies: "RPT", target: "R03", aspek: "Kelembapan", nama_kriteria: "Mampu menjaga misting atau humid hide sesuai spesies", deskripsi: "Merujuk ke R03 — membantu proses shedding." },
+        { id_kriteria: "RK03", id_spesies: "RPT", target: "R01", aspek: "Gradien Suhu", nama_kriteria: "Enklosur cukup panjang/tinggi untuk gradien suhu", deskripsi: "Merujuk ke R01 — reptil butuh termoregulasi mandiri." },
+        { id_kriteria: "RK04", id_spesies: "RPT", target: "R01", aspek: "UVB", nama_kriteria: "Siap mengganti lampu UVB sesuai umur pakainya", deskripsi: "Merujuk ke R01 — output UV turun meski lampu masih nyala." },
+        { id_kriteria: "RK05", id_spesies: "RPT", target: "R03", aspek: "Pengukuran", nama_kriteria: "Memakai termometer/hygrometer digital & IR gun", deskripsi: "Merujuk ke R03 — akurasi jauh lebih baik dari analog." },
+        { id_kriteria: "RK06", id_spesies: "RPT", target: "R02", aspek: "Suplemen", nama_kriteria: "Rutin dusting kalsium & vitamin D3/multivitamin", deskripsi: "Merujuk ke R02 — mencegah MBD (Metabolic Bone Disease)." },
+        { id_kriteria: "RK07", id_spesies: "RPT", target: "R02", aspek: "Pakan Hidup", nama_kriteria: "Nyaman menyimpan/mengelola jangkrik, ulat, atau rodensia", deskripsi: "Merujuk ke R02 — sesuai diet karnivora/insektivora." },
+        { id_kriteria: "RK08", id_spesies: "RPT", target: "R02", aspek: "Gut-Loading", nama_kriteria: "Memberi pakan bernutrisi pada serangga sebelum diberi", deskripsi: "Merujuk ke R02 — meningkatkan nilai gizi pakan." },
+        { id_kriteria: "RK09", id_spesies: "RPT", target: "R02", aspek: "Hide Box", nama_kriteria: "Menyediakan minimal 2–3 hide yang pas di badan", deskripsi: "Merujuk ke R02 — memberi rasa aman maksimal." },
+        { id_kriteria: "RK10", id_spesies: "RPT", target: "R03", aspek: "Substrat", nama_kriteria: "Memilih alas aman (paper towel/bioactive/cocopeat)", deskripsi: "Merujuk ke R03 — menekan risiko impaksi." },
+        { id_kriteria: "RK11", id_spesies: "RPT", target: "R01", aspek: "Ventilasi", nama_kriteria: "Menjaga aliran udara tanpa menghilangkan kelembapan", deskripsi: "Merujuk ke R01 — keseimbangan mikrohabitat." },
+        { id_kriteria: "RK12", id_spesies: "RPT", target: "R01", aspek: "Photoperiod", nama_kriteria: "Memakai timer lampu siang/malam 12 jam", deskripsi: "Merujuk ke R01 — konsistensi ritme biologis." },
+        { id_kriteria: "RK13", id_spesies: "RPT", target: "R01", aspek: "Handling", nama_kriteria: "Membatasi handling saat shedding atau baru makan", deskripsi: "Merujuk ke R01 — mencegah regurgitasi dan stres." },
+        { id_kriteria: "RK14", id_spesies: "RPT", target: "R03", aspek: "Kebersihan", nama_kriteria: "Spot cleaning feses & desinfeksi aman reptil", deskripsi: "Merujuk ke R03 — mencegah infeksi bakteri/jamur." },
+        { id_kriteria: "RK15", id_spesies: "RPT", target: "R01", aspek: "Kunci Enklosur", nama_kriteria: "Kandang punya pengunci aman anti-escape", deskripsi: "Merujuk ke R01 — reptil sangat pandai mencari celah." },
+        { id_kriteria: "RK16", id_spesies: "RPT", target: "R03", aspek: "Hidrasi", nama_kriteria: "Menyediakan water dish dangkal & bersih", deskripsi: "Merujuk ke R03 — mendukung hidrasi dan shedding." },
+        { id_kriteria: "RK17", id_spesies: "RPT", target: "R03", aspek: "Klinik Eksotik", nama_kriteria: "Mengetahui akses dokter hewan spesialis eksotik", deskripsi: "Merujuk ke R03 — penanganan medis butuh keahlian khusus." },
+        { id_kriteria: "RK18", id_spesies: "RPT", target: "R03", aspek: "Shedding Log", nama_kriteria: "Memantau sisa kulit di jari & ujung ekor", deskripsi: "Merujuk ke R03 — mencegah konstriksi sirkulasi darah." },
+        { id_kriteria: "RK19", id_spesies: "RPT", target: "R02", aspek: "Keamanan Panas", nama_kriteria: "Memasang guard/pelindung pada bohlam panas", deskripsi: "Merujuk ke R02 — mencegah luka bakar kontak." },
+        { id_kriteria: "RK20", id_spesies: "RPT", target: "R02", aspek: "Kesabaran", nama_kriteria: "Siap menghadapi fase mogok makan musiman", deskripsi: "Merujuk ke R02 — normal pada beberapa spesies saat kondisi tertentu." },
+      ],
+      rules: [] // di-generate otomatis dari kriteria.target di bawah agar selalu sinkron 20/spesies
+    };
+
+    // Bangun rules CF otomatis per kriteria -> target profil (MB 0.80, MD 0.05)
+    DB.rules = DB.kriteria.map(k => ({
+      id_profil: k.target,
+      id_kriteria: k.id_kriteria,
+      mb: 0.80,
+      md: 0.05,
+    }));
+
+    const OPSI_CF = [
+      { val: "0", label: "Tidak" },
+      { val: "0.4", label: "Cukup" },
+      { val: "0.6", label: "Sesuai" },
+      { val: "0.8", label: "Sangat" },
+      { val: "1", label: "Pasti" },
+    ];
+
+    const ALIAS_HEWAN = {
+      "Kucing Ras Bulu Panjang (Persian/Ragdoll)": "kucing-persian-ragdoll",
+      "Kelinci (Indoor Free-Roam)": "kelinci-indoor",
+      "Landak Mini (Hedgehog)": "hedgehog",
+      "Arwana/Predator Sensitif": "arwana-predator",
+      "Dart Frog / Bioactive Gecko": "dart-frog",
+      "Red-Eyed Crocodile Skink": "crocodile-skink",
+    };
+
+    const state = {
+      route: "beranda",
+      spesies: DB.spesies[0]?.id_spesies || "RPT",
+      answers: {}, // { [id_spesies]: { [id_kriteria]: "0" } }
+      lastResult: null,
+    };
+
+    function labelCF(pct) {
+      if (pct >= 85) return "Sangat Kuat";
+      if (pct >= 65) return "Cukup Kuat";
+      if (pct >= 40) return "Moderat";
+      return "Awal / Perlu Penyesuaian";
+    }
+
+    function parseContohHewan(raw, idSpesies) {
+      return raw.split(",").map(s => s.trim()).filter(Boolean).map(nama => {
+        const slug = ALIAS_HEWAN[nama] || nama.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        return { nama, slug, idSpesies, src: `asset/hewan/${slug}.jpg` };
+      });
+    }
+
+    function go(route) {
+      state.route = route;
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + route));
+      document.querySelectorAll(".nav-links button").forEach(b => b.classList.toggle("active", b.dataset.go === route));
+
+      const topAction = document.getElementById("topAction");
+      if (route === "konsultasi") {
+        topAction.textContent = "Beranda";
+        topAction.dataset.go = "beranda";
+      } else if (route === "hasil") {
+        topAction.textContent = "Konsultasi Ulang";
+        topAction.dataset.go = "konsultasi";
+      } else {
+        topAction.textContent = "Mulai Konsultasi";
+        topAction.dataset.go = "konsultasi";
+      }
+      if (route === "hasil") renderHasil();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderBeranda() {
+      document.getElementById("statSpesies").textContent = DB.spesies.length;
+      document.getElementById("statProfil").textContent = DB.profil.length;
+      document.getElementById("statKriteria").textContent = DB.kriteria.length;
+
+      document.getElementById("speciesGrid").innerHTML = DB.spesies.map(s => `
+        <a class="species-card" href="#konsultasi" data-sp="${s.id_spesies}">
+          <div>
+            <span class="species-tag">Kode ${s.id_spesies}</span>
+            <h3>${s.nama_spesies}</h3>
+            <p>${s.deskripsi}</p>
+          </div>
+          <span class="btn btn-outline" style="align-self:flex-start;">Konsultasi ${s.nama_spesies} →</span>
+        </a>
+      `).join("");
+    }
+
+    function renderKonsultasi() {
+      const select = document.getElementById("pilihSpesies");
+      select.innerHTML = DB.spesies.map(s =>
+        `<option value="${s.id_spesies}" ${s.id_spesies === state.spesies ? "selected" : ""}>${s.nama_spesies}</option>`
+      ).join("");
+
+      const ansSp = state.answers[state.spesies] || {};
+      const list = DB.kriteria.filter(k => k.id_spesies === state.spesies);
+
+      document.getElementById("critColumn").innerHTML = list.map(k => {
+        const cur = ansSp[k.id_kriteria] ?? "0";
+        return `
+          <div class="crit-card ${parseFloat(cur) > 0 ? "active-row" : ""}">
+            <div>
+              <span class="aspek-badge">${k.aspek} • ${k.id_kriteria} → ${k.target}</span>
+              <h3>${k.nama_kriteria}</h3>
+              <p>${k.deskripsi}</p>
+            </div>
+            <div class="seg-group" role="radiogroup" aria-label="${k.nama_kriteria}">
+              ${OPSI_CF.map(op => `
+                <label class="seg-opt">
+                  <input type="radio" name="cf_${k.id_kriteria}" value="${op.val}" ${cur === op.val ? "checked" : ""}>
+                  <span>${op.label}</span>
+                </label>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      refreshCount();
+    }
+
+    function refreshCount() {
+      const ansSp = state.answers[state.spesies] || {};
+      const list = DB.kriteria.filter(k => k.id_spesies === state.spesies);
+      const aktif = list.filter(k => parseFloat(ansSp[k.id_kriteria] ?? "0") > 0).length;
+      document.getElementById("aktifCount").textContent = String(aktif);
+    }
+
+    function resetFormState({ resetAllSpecies = true, clearOwner = true } = {}) {
+      if (resetAllSpecies) {
+        state.answers = {};
+      } else {
+        state.answers[state.spesies] = {};
+      }
+
+      const ownerEl = document.getElementById("namaPemilik");
+      if (clearOwner && ownerEl) ownerEl.value = "";
+
+      // Paksa reset DOM radio & kartu aktif sebelum re-render
+      document.querySelectorAll('#view-konsultasi input[type="radio"]').forEach(r => {
+        r.checked = r.value === "0";
+      });
+      document.querySelectorAll("#view-konsultasi .crit-card").forEach(c => {
+        c.classList.remove("active-row");
+      });
+
+      renderKonsultasi();
+    }
+
+    function hitungCF() {
+      const ownerEl = document.getElementById("namaPemilik");
+      const namaPemilik = ownerEl ? ownerEl.value.trim() || "Pemilik" : "Pemilik";
+      const spObj = DB.spesies.find(s => s.id_spesies === state.spesies);
+      const namaSpesies = spObj ? spObj.nama_spesies : state.spesies;
+
+      const ansSp = state.answers[state.spesies] || {};
+      const cfUser = {};
+      DB.kriteria.filter(k => k.id_spesies === state.spesies).forEach(k => {
+        const f = parseFloat(ansSp[k.id_kriteria] ?? "0");
+        if (f > 0) cfUser[k.id_kriteria] = f;
+      });
+
+      if (Object.keys(cfUser).length === 0) {
+        state.lastResult = null;
+        resetFormState({ resetAllSpecies: true, clearOwner: true });
+        return go("hasil");
+      }
+
+      const mapKrit = Object.fromEntries(DB.kriteria.map(k => [k.id_kriteria, k]));
+      const hasil = [];
+
+      DB.profil.filter(p => p.id_spesies === state.spesies).forEach(p => {
+        const rules = DB.rules.filter(r => r.id_profil === p.id_profil);
+        let cfComb = null;
+        let cocok = 0;
+        const detail = [];
+
+        rules.forEach(r => {
+          if (!(r.id_kriteria in cfUser)) return;
+          const cfPakar = Number(r.mb) - Number(r.md);
+          const cfE = cfPakar * cfUser[r.id_kriteria];
+          cfComb = (cfComb === null) ? cfE : (cfComb + cfE * (1 - cfComb));
+          cocok++;
+          detail.push({
+            id_kriteria: r.id_kriteria,
+            cf_user: cfUser[r.id_kriteria],
+            cf_e: Number(cfE.toFixed(3)),
+          });
+        });
+
+        if (cfComb !== null && cfComb > 0) {
+          hasil.push({ ...p, cf_pct: Number((cfComb * 100).toFixed(1)), cocok, detail });
+        }
+      });
+
+      hasil.sort((a, b) => b.cf_pct - a.cf_pct);
+      if (!hasil.length) {
+        state.lastResult = null;
+        resetFormState({ resetAllSpecies: true, clearOwner: true });
+        return go("hasil");
+      }
+
+      const top = hasil[0];
+      const rincianTop = [...top.detail].sort((a, b) => b.cf_e - a.cf_e).slice(0, 5).map(d => ({
+        ...d,
+        aspek: mapKrit[d.id_kriteria]?.aspek || "Kriteria",
+        nama_kriteria: mapKrit[d.id_kriteria]?.nama_kriteria || d.id_kriteria,
+      }));
+
+      state.lastResult = {
+        namaPemilik,
+        idSpesies: state.spesies,
+        namaSpesies,
+        top,
+        rincianTop,
+        alternatives: hasil.slice(1),
+      };
+
+      const hist = JSON.parse(localStorage.getItem("fauna_riwayat") || "[]");
+      hist.unshift({ waktu: new Date().toISOString(), namaPemilik, idSpesies: state.spesies, profil: top.id_profil, cf: top.cf_pct });
+      localStorage.setItem("fauna_riwayat", JSON.stringify(hist.slice(0, 30)));
+
+      // Reset semua pilihan & nama pemilik setelah klik Hitung Rekomendasi
+      resetFormState({ resetAllSpecies: true, clearOwner: true });
+      go("hasil");
+    }
+
+    function renderHasil() {
+      const empty = document.getElementById("hasilEmpty");
+      const content = document.getElementById("hasilContent");
+      if (!state.lastResult) {
+        empty.classList.remove("hidden");
+        content.classList.add("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      content.classList.remove("hidden");
+
+      const { namaPemilik, idSpesies, namaSpesies, top, rincianTop, alternatives = [] } = state.lastResult;
+      const pct = Math.min(100, Math.max(0, Number(top.cf_pct)));
+
+      document.getElementById("resKicker").textContent = `${namaSpesies} • ${namaPemilik}`;
+      document.getElementById("resTitle").textContent = `${top.id_profil} — ${top.nama_profil}`;
+      document.getElementById("resSub").textContent = `${top.kategori_singkat} • ${top.tingkat_perawatan}`;
+      document.getElementById("resLabelCf").textContent = `Kecocokan CF (${labelCF(pct)})`;
+      document.getElementById("resPctText").textContent = `${pct}%`;
+      document.getElementById("resBar").style.width = `${pct}%`;
+
+      const contohBox = document.getElementById("resContohBox");
+      if (top.contoh_hewan) {
+        contohBox.classList.remove("hidden");
+        document.getElementById("resContoh").textContent = top.contoh_hewan;
+      } else {
+        contohBox.classList.add("hidden");
+      }
+      document.getElementById("resKebutuhan").textContent = top.kebutuhan_utama;
+      document.getElementById("resSaran").textContent = top.saran_awal;
+
+      document.getElementById("resRingkasan").innerHTML =
+        `Berdasarkan perhitungan <strong>Certainty Factor</strong> pada kelompok <strong>${namaSpesies}</strong>, ` +
+        `profil <strong>${top.id_profil} (${top.nama_profil})</strong> memperoleh tingkat keyakinan <strong>${pct}%</strong> ` +
+        `dari <strong>${top.cocok} aturan kriteria</strong> yang aktif. ${top.ringkasan}`;
+
+      document.getElementById("resAlternatives").innerHTML = alternatives.map(a =>
+        `<span class="alt-chip">Alternatif: ${a.id_profil} ${a.nama_profil} (${a.cf_pct}%)</span>`
+      ).join("");
+
+      document.getElementById("resFaktor").innerHTML = rincianTop.map(item => `
+        <div class="note-box" style="margin-bottom:0;border-left-color:var(--forest);">
+          <strong>${item.aspek} • ${item.id_kriteria} (CF Rule: ${item.cf_e})</strong>
+          ${item.nama_kriteria} — bobot pilihanmu <em>${item.cf_user}</em>.
+        </div>
+      `).join("");
+
+      const spesimen = parseContohHewan(top.contoh_hewan || "", idSpesies);
+      const sec = document.getElementById("specimenSection");
+      if (!spesimen.length) return sec.classList.add("hidden");
+      sec.classList.remove("hidden");
+
+      document.getElementById("specimenGrid").innerHTML = spesimen.map(sp => `
+        <article class="specimen-card">
+          <div class="specimen-frame">
+            <img src="${sp.src}" alt="${sp.nama}" loading="lazy"
+              onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'specimen-fallback',innerHTML:'<span>🌿</span><span>${sp.idSpesies}</span>'}));" />
+          </div>
+          <div class="specimen-body">
+            <strong>${sp.nama}</strong>
+            <span>Slot: ${sp.src}</span>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    // Events
+    document.addEventListener("click", e => {
+      const spLink = e.target.closest("[data-sp]");
+      if (spLink) {
+        e.preventDefault();
+        state.spesies = spLink.dataset.sp;
+        renderKonsultasi();
+        return go("konsultasi");
+      }
+      const goBtn = e.target.closest("[data-go]");
+      if (goBtn) return go(goBtn.dataset.go);
+    });
+
+    document.getElementById("pilihSpesies").addEventListener("change", e => {
+      state.spesies = e.target.value;
+      renderKonsultasi();
+    });
+
+    document.getElementById("critColumn").addEventListener("change", e => {
+      if (e.target.type !== "radio") return;
+      const id = e.target.name.replace(/^cf_/, "");
+      state.answers[state.spesies] = state.answers[state.spesies] || {};
+      state.answers[state.spesies][id] = e.target.value;
+      refreshCount();
+      e.target.closest(".crit-card")?.classList.toggle("active-row", parseFloat(e.target.value) > 0);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      resetFormState({ resetAllSpecies: false, clearOwner: false });
+      state.lastResult = null;
+      renderHasil();
+    });
+
+    document.getElementById("consultForm").addEventListener("submit", e => {
+      e.preventDefault();
+      hitungCF();
+    });
+
+    // Init
+    renderBeranda();
+    renderKonsultasi();
+    renderHasil();
+  </script>
+</body>
+</html>
