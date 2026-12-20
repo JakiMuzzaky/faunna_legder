@@ -6,6 +6,31 @@ const SCALE_OPTIONS = [
   { label: "Pasti", value: 1.0 },
 ];
 
+const PALET_SPESIES = {
+  BRG: { bg: "#e8efe9", fg: "#1d3b2b", icon: "🦜" },
+  IKN: { bg: "#e6eff5", fg: "#19435c", icon: "🐠" },
+  MAM: { bg: "#f6ece3", fg: "#7a3e16", icon: "🐾" },
+  RPT: { bg: "#eaf1e4", fg: "#2d4c1e", icon: "🦎" },
+};
+
+function buatSvgPlaceholder(nama, idSpesies) {
+  const p = PALET_SPESIES[idSpesies] || { bg: "#eceae3", fg: "#1e2822", icon: "🌿" };
+  const label = String(nama)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="450" viewBox="0 0 600 450">
+      <rect width="600" height="450" fill="${p.bg}"/>
+      <circle cx="300" cy="175" r="78" fill="#ffffff" fill-opacity="0.72"/>
+      <text x="300" y="202" text-anchor="middle" font-size="76">${p.icon}</text>
+      <text x="300" y="305" text-anchor="middle" font-family="system-ui,sans-serif" font-size="26" font-weight="700" fill="${p.fg}">${label}</text>
+      <text x="300" y="344" text-anchor="middle" font-family="system-ui,sans-serif" font-size="18" fill="#5d6760">Kode ${idSpesies}</text>
+    </svg>`.trim();
+  return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+}
+
 const PROFILES = {
   // BURUNG (BRG)
   B01: {
@@ -273,29 +298,129 @@ function getCountEl() {
   return document.getElementById("active-count") || document.getElementById("aktifCount");
 }
 
+function getTopCta() {
+  return document.getElementById("topbar-cta") || document.getElementById("topAction");
+}
+
+function buildImageCandidates(rawImg, name, speciesCode, extraText = "") {
+  const cleanFile = String(rawImg || "")
+    .split("/")
+    .pop()
+    .replace(/\.(jpg|jpeg|png|webp)$/i, "");
+
+  const slug = String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  const extraSlug = String(extraText || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  const bases = Array.from(new Set([cleanFile, slug, extraSlug].filter(Boolean)));
+  const folders = ["asset/hewan", "asset/img", "asset", "assets/img"];
+  const exts = ["jpg", "jpeg", "png", "webp"];
+
+  const candidates = [];
+  if (rawImg) candidates.push(rawImg);
+
+  for (const folder of folders) {
+    for (const base of bases) {
+      for (const ext of exts) {
+        candidates.push(`${folder}/${base}.${ext}`);
+      }
+    }
+  }
+
+  candidates.push(buatSvgPlaceholder(name, speciesCode));
+  return Array.from(new Set(candidates));
+}
+
+
+function handleSpecimenError(imgEl) {
+  const queue = JSON.parse(imgEl.dataset.candidates || "[]");
+  const nextIndex = Number(imgEl.dataset.idx || "0") + 1;
+
+  if (nextIndex < queue.length) {
+    imgEl.dataset.idx = String(nextIndex);
+    imgEl.src = queue[nextIndex];
+    const caption = imgEl.closest(".specimen-card")?.querySelector(".specimen-slot");
+    if (caption) {
+      caption.textContent = queue[nextIndex].startsWith("data:")
+        ? "Fallback SVG"
+        : `Sumber: ${queue[nextIndex]}`;
+    }
+  }
+}
+
+function renderSpecimenGrid(specimens, speciesCode) {
+  return specimens
+    .map((s) => {
+      const candidates = buildImageCandidates(s.img, s.name, speciesCode);
+      const firstSrc = candidates[0];
+      const encoded = JSON.stringify(candidates).replace(/"/g, "&quot;");
+
+      return `
+        <div class="specimen-card">
+          <img
+            src="${firstSrc}"
+            alt="${s.name}"
+            class="specimen-thumb"
+            loading="lazy"
+            data-idx="0"
+            data-candidates="${encoded}"
+            onerror="handleSpecimenError(this)"
+          />
+          <div class="specimen-body">
+            <strong>${s.name}</strong>
+            <small class="specimen-slot">Slot: ${firstSrc}</small>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
 function navigate(route) {
   state.route = route;
-  document.querySelectorAll(".view").forEach((v) => v.classList.remove("is-active"));
-  const targetView = document.getElementById(`view-${route}`);
-  if (targetView) targetView.classList.add("is-active");
 
-  document.querySelectorAll(".nav-link").forEach((btn) => {
-    btn.classList.toggle("is-active", btn.dataset.route === route);
+  document.querySelectorAll(".view").forEach((v) => {
+    v.classList.remove("is-active");
+    v.classList.remove("active");
   });
 
-  const cta = document.getElementById("topbar-cta");
+  const targetView =
+    document.getElementById(`view-${route}`) ||
+    document.getElementById(route);
+  if (targetView) {
+    targetView.classList.add("is-active");
+    targetView.classList.add("active");
+  }
+
+  document.querySelectorAll(".nav-link, .nav-links button").forEach((btn) => {
+    const r = btn.dataset.route || btn.dataset.go;
+    btn.classList.toggle("is-active", r === route);
+    btn.classList.toggle("active", r === route);
+  });
+
+  const cta = getTopCta();
   if (cta) {
     if (route === "konsultasi") {
       cta.textContent = "Beranda";
       cta.dataset.route = "beranda";
+      cta.dataset.go = "beranda";
     } else if (route === "hasil") {
       cta.textContent = "Konsultasi Ulang";
       cta.dataset.route = "konsultasi";
+      cta.dataset.go = "konsultasi";
     } else {
       cta.textContent = "Mulai Konsultasi";
       cta.dataset.route = "konsultasi";
+      cta.dataset.go = "konsultasi";
     }
   }
+
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -429,74 +554,90 @@ function calculateResult() {
     };
   }
 
-  // Reset semua pilihan & nama pemilik setelah hasil tersimpan
   forceResetAll({ resetAllSpecies: true, clearOwner: true, clearResult: false });
   renderResult();
   navigate("hasil");
 }
 
 function renderResult() {
-  const emptyEl = document.getElementById("result-empty");
-  const contentEl = document.getElementById("result-content");
+  const emptyEl = document.getElementById("result-empty") || document.getElementById("hasilEmpty");
+  const contentEl = document.getElementById("result-content") || document.getElementById("hasilContent");
   if (!emptyEl || !contentEl) return;
 
   if (!state.lastResult) {
     emptyEl.classList.remove("is-hidden");
+    emptyEl.classList.remove("hidden");
     contentEl.classList.add("is-hidden");
+    contentEl.classList.add("hidden");
     return;
   }
 
   emptyEl.classList.add("is-hidden");
+  emptyEl.classList.add("hidden");
   contentEl.classList.remove("is-hidden");
+  contentEl.classList.remove("hidden");
 
   const r = state.lastResult;
-  document.getElementById("res-species-badge").textContent = `${r.speciesName} • ${r.profile.id}`;
-  document.getElementById("res-profile-title").textContent = r.profile.title;
-  document.getElementById("res-profile-sub").textContent = r.profile.subtitle;
-  document.getElementById("res-cf-percent").textContent = `${r.cfPercent}%`;
-  document.getElementById("res-cf-bar").style.width = `${r.cfBar}%`;
-  document.getElementById("res-examples").textContent = r.profile.examples;
-  document.getElementById("res-needs").textContent = r.profile.needs;
-  document.getElementById("res-advice").textContent = r.profile.advice;
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText("res-species-badge", `${r.speciesName} • ${r.profile.id}`);
+  setText("res-profile-title", r.profile.title);
+  setText("res-profile-sub", r.profile.subtitle);
+  setText("res-cf-percent", `${r.cfPercent}%`);
+
+  const barEl = document.getElementById("res-cf-bar");
+  if (barEl) barEl.style.width = `${r.cfBar}%`;
+
+  setText("res-examples", r.profile.examples);
+  setText("res-needs", r.profile.needs);
+  setText("res-advice", r.profile.advice);
 
   const ownerNote = r.ownerName ? ` untuk ${r.ownerName}` : "";
-  document.getElementById("res-explanation").textContent =
-    `Berdasarkan perhitungan Certainty Factor pada kelompok ${r.speciesName}${ownerNote}, profil ${r.profile.id} — ${r.profile.title} memperoleh tingkat keyakinan ${r.cfPercent}% dari ${r.activeCount} aturan kriteria yang aktif. ${r.profile.summary}`;
+  setText(
+    "res-explanation",
+    `Berdasarkan perhitungan Certainty Factor pada kelompok ${r.speciesName}${ownerNote}, profil ${r.profile.id} — ${r.profile.title} memperoleh tingkat keyakinan ${r.cfPercent}% dari ${r.activeCount} aturan kriteria yang aktif. ${r.profile.summary}`
+  );
 
-  document.getElementById("res-factors").innerHTML = r.factors
-    .map(
-      (f) => `
-        <div class="factor-item">
-          <small>${f.cat.toUpperCase()} • ${f.id} (CF ITEM: ${f.cfItem})</small>
-          <span>${f.title} — bobot pilihanmu ${f.userVal}.</span>
-        </div>
-      `
-    )
-    .join("");
-
-  document.getElementById("specimen-grid").innerHTML = r.profile.specimens
-    .map(
-      (s) => `
-        <div class="specimen-card">
-          <img
-            src="${s.img}"
-            alt="${s.name}"
-            class="specimen-thumb"
-            onerror="this.replaceWith(Object.assign(document.createElement('div'), {className:'specimen-placeholder', textContent:'Slot Foto: ${s.img}'}))"
-          />
-          <div class="specimen-body">
-            <strong>${s.name}</strong>
-            <small>Foto: Lokal siap</small>
+  const factorsEl = document.getElementById("res-factors");
+  if (factorsEl) {
+    factorsEl.innerHTML = r.factors
+      .map(
+        (f) => `
+          <div class="factor-item">
+            <small>${f.cat.toUpperCase()} • ${f.id} (CF ITEM: ${f.cfItem})</small>
+            <span>${f.title} — bobot pilihanmu ${f.userVal}.</span>
           </div>
-        </div>
-      `
-    )
-    .join("");
+        `
+      )
+      .join("");
+  }
+
+  const gridEl = document.getElementById("specimen-grid") || document.getElementById("specimenGrid");
+  if (gridEl) {
+    gridEl.innerHTML = renderSpecimenGrid(r.profile.specimens, r.speciesCode);
+  }
 }
 
 // Event delegation tunggal (aman walau tombol di-render ulang)
 document.addEventListener("click", (e) => {
-  const hitungBtn = e.target.closest("#btn-hitung, #btn-calc, [data-action='hitung']");
+  const topCtaBtn = e.target.closest("#topbar-cta, #topAction");
+  if (topCtaBtn) {
+    const label = topCtaBtn.textContent.trim().toLowerCase();
+    const route = topCtaBtn.dataset.route || topCtaBtn.dataset.go || "konsultasi";
+    e.preventDefault();
+
+    if (label === "konsultasi ulang") {
+      forceResetAll({ resetAllSpecies: true, clearOwner: true, clearResult: true });
+      renderResult();
+    }
+    navigate(route);
+    return;
+  }
+
+  const hitungBtn = e.target.closest("#btn-hitung, #btnHitung, #btn-calc, [data-action='hitung']");
   if (hitungBtn) {
     e.preventDefault();
     calculateResult();
@@ -531,10 +672,11 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  const routeBtn = e.target.closest("[data-route]");
+  const routeBtn = e.target.closest("[data-route], [data-go]");
   if (routeBtn) {
-    if (routeBtn.dataset.route === "hasil") renderResult();
-    navigate(routeBtn.dataset.route);
+    const route = routeBtn.dataset.route || routeBtn.dataset.go;
+    if (route === "hasil") renderResult();
+    navigate(route);
   }
 });
 
